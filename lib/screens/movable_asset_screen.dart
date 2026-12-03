@@ -49,6 +49,8 @@ class _MovableAssetScreenState extends State<MovableAssetScreen>
   MaLookupItem? selectedSite;
   MaLookupItem? selectedAgency;
   MaLookupItem? selectedEmp;
+  final TextEditingController vehicleController = TextEditingController();
+  MaLookupItem? selectedTransporter;
 
   // ---- Assets tab ----
   final List<MaAssetLine> addedLines = [];
@@ -77,6 +79,7 @@ class _MovableAssetScreenState extends State<MovableAssetScreen>
   @override
   void dispose() {
     _tabController.dispose();
+    vehicleController.dispose();
     super.dispose();
   }
 
@@ -282,6 +285,8 @@ class _MovableAssetScreenState extends State<MovableAssetScreen>
         site: selectedSite,
         agency: selectedAgency,
         emp: selectedEmp!,
+        vehicleNo: vehicleController.text.trim().toUpperCase(),
+        transporter: selectedTransporter,
         notes: notes.trim(),
         lines: List<MaAssetLine>.from(addedLines),
       );
@@ -550,17 +555,17 @@ class _MovableAssetScreenState extends State<MovableAssetScreen>
                       ],
                     ),
                     const SizedBox(height: 12),
-                    _dropdown<MaLookupItem>(
-                      label: "Tax (GST) *",
-                      searchHint: "Search Tax",
-                      value: sTax,
-                      items: () => lookups!.taxes,
-                      text: (t) => t.name,
-                      same: (a, b) => a.id == b.id,
-                      enabled: !isView,
-                      searchable: false,
-                      onChanged: (v) => setSheetState(() => sTax = v),
-                    ),
+                    // _dropdown<MaLookupItem>(
+                    //   label: "Tax (GST) *",
+                    //   searchHint: "Search Tax",
+                    //   value: sTax,
+                    //   items: () => lookups!.taxes,
+                    //   text: (t) => t.name,
+                    //   same: (a, b) => a.id == b.id,
+                    //   enabled: !isView,
+                    //   searchable: false,
+                    //   onChanged: (v) => setSheetState(() => sTax = v),
+                    // ),
                     const SizedBox(height: 12),
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -636,8 +641,8 @@ class _MovableAssetScreenState extends State<MovableAssetScreen>
                                 String? error;
                                 if (sItem == null) {
                                   error = "Please select an Item";
-                                } else if (sTax == null) {
-                                  error = "Please select a Tax (GST)";
+                                // } else if (sTax == null) {
+                                //   error = "Please select a Tax (GST)";
                                 } else if (qty <= 0) {
                                   error = "Please enter a valid Qty";
                                 } else if (sUom == null) {
@@ -877,17 +882,17 @@ class _MovableAssetScreenState extends State<MovableAssetScreen>
                       ],
                     ),
                     const SizedBox(height: 12),
-                    _dropdown<MaLookupItem>(
-                      label: "Tax (GST) *",
-                      searchHint: "Search Tax",
-                      value: sTax,
-                      items: () => lookups!.taxes,
-                      text: (t) => t.name,
-                      same: (a, b) => a.id == b.id,
-                      enabled: !isView,
-                      searchable: false,
-                      onChanged: (v) => setSheetState(() => sTax = v),
-                    ),
+                    // _dropdown<MaLookupItem>(
+                    //   label: "Tax (GST) *",
+                    //   searchHint: "Search Tax",
+                    //   value: sTax,
+                    //   items: () => lookups!.taxes,
+                    //   text: (t) => t.name,
+                    //   same: (a, b) => a.id == b.id,
+                    //   enabled: !isView,
+                    //   searchable: false,
+                    //   onChanged: (v) => setSheetState(() => sTax = v),
+                    // ),
 
                     const Padding(
                       padding: EdgeInsets.symmetric(vertical: 16),
@@ -1067,8 +1072,8 @@ class _MovableAssetScreenState extends State<MovableAssetScreen>
                                 String? error;
                                 if (sAsset == null) {
                                   error = "Please select an Asset";
-                                } else if (sTax == null) {
-                                  error = "Please select a Tax (GST)";
+                                // } else if (sTax == null) {
+                                //   error = "Please select a Tax (GST)";
                                 } else if (sPhoto == null) {
                                   error = "Please add a photo of the asset";
                                 } else if (addedLines.asMap().entries.any(
@@ -1294,6 +1299,8 @@ class _MovableAssetScreenState extends State<MovableAssetScreen>
               row("Site", selectedSite?.name),
               row("Agency", selectedAgency?.name),
               row("Responsible Person", selectedEmp?.name),
+              row("Transporter", selectedTransporter?.name),
+              row("Vehicle / Truck No.", vehicleController.text.trim().toUpperCase()),
               const SizedBox(height: 4),
               OutlinedButton(
                 onPressed: () => Navigator.pop(sheetContext),
@@ -1603,8 +1610,58 @@ class _MovableAssetScreenState extends State<MovableAssetScreen>
               same: (a, b) => a.id == b.id,
               onChanged: (v) => setState(() => selectedEmp = v),
             ),
+            const SizedBox(height: 14),
+            // Transporter + Truck No.: side by side on tablet / PC,
+            // stacked on phones.
+            LayoutBuilder(
+              builder: (context, c) {
+                final transporter = _dropdown<MaLookupItem>(
+                  label: "Transporter",
+                  searchHint: "Search Transporter",
+                  value: selectedTransporter,
+                  items: () => lookups!.transporters,
+                  text: (t) => t.name,
+                  same: (a, b) => a.id == b.id && a.name == b.name,
+                  onChanged: (v) => setState(() => selectedTransporter = v),
+                );
+                final truck = _vehicleField();
+                if (c.maxWidth >= 520) {
+                  return Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(flex: 3, child: transporter),
+                      const SizedBox(width: 12),
+                      Expanded(flex: 2, child: truck),
+                    ],
+                  );
+                }
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [transporter, const SizedBox(height: 14), truck],
+                );
+              },
+            ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _vehicleField() {
+    return TextField(
+      controller: vehicleController,
+      textCapitalization: TextCapitalization.characters,
+      inputFormatters: [
+        // Letters, digits, space and dash only, e.g. GJ 05 AB 1234
+        FilteringTextInputFormatter.allow(RegExp(r'[A-Za-z0-9 \-]')),
+        LengthLimitingTextInputFormatter(20),
+      ],
+      onChanged: (_) => setState(() {}),
+      decoration: const InputDecoration(
+        labelText: "Vehicle / Truck No.",
+        hintText: "e.g. GJ 05 AB 1234",
+        prefixIcon: Icon(Icons.local_shipping_outlined),
+        border: OutlineInputBorder(),
       ),
     );
   }
@@ -1866,6 +1923,8 @@ class _MovableAssetScreenState extends State<MovableAssetScreen>
                   _kv("Site", selectedSite?.name),
                   _kv("Agency", selectedAgency?.name),
                   _kv("Responsible", selectedEmp?.name, required: true),
+                  _kv("Transporter", selectedTransporter?.name),
+                  _kv("Vehicle No.", vehicleController.text.trim().toUpperCase()),
                 ],
               ),
             ),

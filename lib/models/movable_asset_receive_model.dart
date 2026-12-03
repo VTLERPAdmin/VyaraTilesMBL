@@ -26,6 +26,8 @@ class MaReceiveRow {
   final double qty;
   final bool isReceived;
   final int empId;
+  final String transporter; // shown only
+  final String vehicleNo; // shown only
 
   MaReceiveRow({
     required this.raw,
@@ -42,6 +44,8 @@ class MaReceiveRow {
     required this.qty,
     required this.isReceived,
     required this.empId,
+    required this.transporter,
+    required this.vehicleNo,
   });
 
   static int _int(dynamic v) =>
@@ -54,6 +58,17 @@ class MaReceiveRow {
 
   static bool _bool(dynamic v) =>
       v == true || v?.toString().toLowerCase() == "true" || v == 1;
+
+  // First non-empty value among the possible key spellings.
+  // (The exact names in the movableAssetReceive response aren't
+  // confirmed yet, so the common spellings are all accepted.)
+  static String _first(Map<String, dynamic> json, List<String> keys) {
+    for (final k in keys) {
+      final v = _str(json[k]);
+      if (v.isNotEmpty) return v;
+    }
+    return "";
+  }
 
   factory MaReceiveRow.fromJson(Map<String, dynamic> json) {
     return MaReceiveRow(
@@ -71,6 +86,12 @@ class MaReceiveRow {
       qty: _double(json["qty"]),
       isReceived: _bool(json["isReceived"]),
       empId: _int(json["EmpID"]),
+      transporter: _first(json, [
+        "transporter", "Transporter", "transporter_name", "TransporterName",
+      ]),
+      vehicleNo: _first(json, [
+        "vehicle_no", "VehicleNo", "vehicleNo", "vehicleno", "truck_no", "TruckNo",
+      ]),
     );
   }
 

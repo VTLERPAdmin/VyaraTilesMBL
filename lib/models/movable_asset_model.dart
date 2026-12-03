@@ -226,6 +226,7 @@ class MovableAssetLookups {
   final List<MaLookupItem> agencies;
   final List<MaLookupItem> emps;
   final List<MaLookupItem> taxes;
+  final List<MaLookupItem> transporters;
   final List<MaAsset> assets;
   final List<MaItem> items;
   final List<MaUom> uoms;
@@ -240,6 +241,7 @@ class MovableAssetLookups {
     required this.agencies,
     required this.emps,
     required this.taxes,
+    required this.transporters,
     required this.assets,
     required this.items,
     required this.uoms,
@@ -271,6 +273,19 @@ class MovableAssetLookups {
     }
 
     final sites = lookup("Site");
+
+    // Transporters: keep "Self" even though its _ID is 0, and show it
+    // first; the rest A-Z.
+    final transporters = maps("Transporters")
+        .map(MaLookupItem.fromJson)
+        .where((e) => e.name.isNotEmpty)
+        .toList()
+      ..sort((a, b) {
+        final aSelf = a.name.toLowerCase() == "self";
+        final bSelf = b.name.toLowerCase() == "self";
+        if (aSelf != bSelf) return aSelf ? -1 : 1;
+        return byName(a.name, b.name);
+      });
 
     // Site._Code = owning client's _ID
     final byClient = <int, List<MaLookupItem>>{};
@@ -309,6 +324,7 @@ class MovableAssetLookups {
       emps: lookup("Emps"),
       // Keep the API's own order for taxes (5%, 12%, 18%, IGST).
       taxes: lookup("Taxes", sort: false),
+      transporters: transporters,
       assets: assets,
       items: items,
       uoms: uomMap.values.toList(),

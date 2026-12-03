@@ -22,6 +22,7 @@ import '../models/credit_limit_model.dart';
 import '../models/inv_print_model.dart';
 import '../models/movable_asset_model.dart';
 import '../models/movable_asset_receive_model.dart';
+import '../models/movable_asset_print_model.dart';
 
 class ApiService {
   static const String baseUrl = "https://vyaratiles.co.in/API/";
@@ -1659,6 +1660,7 @@ static Future<Uint8List> getLedgerReport({
   //     sample: header 11, IGST row 12)
   //   * the format of AssetImage (assumed: plain base64 text, no
   //     "data:image/..." prefix)
+  //   * the transporter field names: "TransporterID" / "Transporter"
   // If a name is wrong the server may ignore it and save a blank value
   // without an error, so test with a throw-away voucher and check the
   // saved record in the ERP.
@@ -1675,6 +1677,8 @@ static Future<Uint8List> getLedgerReport({
     required MaLookupItem? site,
     required MaLookupItem? agency,
     required MaLookupItem emp,
+    String vehicleNo = "",
+    MaLookupItem? transporter,
     required String notes,
     required List<MaAssetLine> lines,
   }) async {
@@ -1803,7 +1807,10 @@ static Future<Uint8List> getLedgerReport({
         "Agency": agency?.name ?? "",
         "RefLocID": location?.id ?? 0,        
         "EmpID": emp.id,        
-        "VehicleNo": "",
+        "VehicleNo": vehicleNo, // printed on the challan
+        // ASSUMED field names — rename if the server uses others.
+        "TransporterID": transporter?.id ?? 0,
+        "Transporter": transporter?.name ?? "",
         "BasicAmt": basicTotal,
         "GSTAmts": gstObj(),
         "GrossAmt": grossTotal,
@@ -1970,6 +1977,203 @@ static Future<String> receiveMovableAsset({
     );
   } catch (e) {
     print("MA RECEIVE SAVE ERROR => $e");
+    throw Exception(e.toString().replaceFirst("Exception: ", ""));
+  }
+}
+
+
+// ===============================
+// PATCH: api_services.dart
+// ===============================
+//
+// Paste this method inside the ApiService class.
+// Needs at the top of api_services.dart (add any that are missing):
+//
+//      import 'dart:typed_data';
+//
+// GET https://vyaratiles.co.in/Api/MovableAssetIMG
+//     ?UserID=..&UserPwd=..&VerNo=..&LocID=181&ID=14&SrNo=1
+// The API returns the image file itself (bytes), not a URL.
+
+// ------------------------------------------------------------
+// MOVABLE ASSET - IMAGE
+// ------------------------------------------------------------
+static Future<Uint8List> getMovableAssetImage({
+  required String userId,
+  required String userPwd,
+  required int locId,
+  required int id,
+  required int srNo,
+}) async {
+  try {
+    final uri = Uri.parse("${baseUrl}MovableAssetIMG").replace(
+      queryParameters: {
+        "UserID": userId,
+        "UserPwd": userPwd,
+        "VerNo": AppConfig.verNo.toString(),
+        "LocID": locId.toString(),
+        "ID": id.toString(),
+        "SrNo": srNo.toString(),
+      },
+    );
+
+    print("MOVABLE ASSET IMAGE => LocID=$locId ID=$id SrNo=$srNo");
+
+    final response = await http.get(uri);
+    final bytes = response.bodyBytes;
+
+    print("MA IMAGE STATUS => ${response.statusCode}");
+    print("MA IMAGE CONTENT-TYPE => ${response.headers['content-type']}");
+    print("MA IMAGE SIZE => ${bytes.length} bytes");
+
+    if (response.statusCode == 200 && _looksLikeImage(bytes)) {
+      return bytes;
+    }
+
+    // Not an image: the server sent an error, usually JSON
+    // {"StatusCode": ..., "Message": "..."}, or nothing at all.
+    String message = "No image found for this asset.";
+    try {
+      final data = jsonDecode(utf8.decode(bytes));
+      if (data is Map &&
+          data["Message"] != null &&
+          data["Message"].toString().trim().isNotEmpty) {
+        message = data["Message"].toString();
+      }
+    } catch (_) {}
+
+    throw Exception(message);
+  } catch (e) {
+    print("MA IMAGE ERROR => $e");
+    throw Exception(e.toString().replaceFirst("Exception: ", ""));
+  }
+}
+
+// JPEG, PNG, GIF, WEBP or BMP file header.
+static bool _looksLikeImage(Uint8List b) {
+  if (b.length < 12) return false;
+  final jpg = b[0] == 0xFF && b[1] == 0xD8;
+  final png = b[0] == 0x89 && b[1] == 0x50 && b[2] == 0x4E && b[3] == 0x47;
+  final gif = b[0] == 0x47 && b[1] == 0x49 && b[2] == 0x46;
+  final bmp = b[0] == 0x42 && b[1] == 0x4D;
+  final webp = b[0] == 0x52 && b[1] == 0x49 && b[2] == 0x46 && b[3] == 0x46 &&
+      b[8] == 0x57 && b[9] == 0x45 && b[10] == 0x42 && b[11] == 0x50;
+  return jpg || png || gif || bmp || webp;
+}
+
+
+// ===============================
+// PATCH: api_services.dart
+// ===============================
+//
+// 1) Imports at the top of api_services.dart (add any that are missing):
+//
+//      import 'dart:typed_data';
+//      import '../models/movable_asset_print_model.dart';
+//
+// 2) Paste the two methods below inside the ApiService class.
+
+// ------------------------------------------------------------
+// MOVABLE ASSET PRINT - VOUCHER LIST
+// GET https://vyaratiles.co.in/Api/movableAssetPrintData
+// ------------------------------------------------------------
+static Future<List<MaPrintVoucher>> getMovableAssetPrintData({
+  required String userId,
+  required String userPwd,
+}) async {
+  try {
+    final uri = Uri.parse("${baseUrl}movableAssetPrintData").replace(
+      queryParameters: {
+        "UserID": userId,
+        "UserPwd": userPwd,
+        "VerNo": AppConfig.verNo.toString(),
+      },
+    );
+
+    print("MOVABLE ASSET PRINT DATA API => USER $userId");
+
+    final response = await http.get(uri);
+
+    print("MA PRINT DATA STATUS => ${response.statusCode}");
+
+    if (response.statusCode != 200) {
+      throw Exception("Print data failed: HTTP ${response.statusCode}");
+    }
+
+    final Map<String, dynamic> data = jsonDecode(response.body);
+
+    if (data["StatusCode"] != 200) {
+      throw Exception(
+        (data["Message"] ?? "Failed to load movable asset vouchers.")
+            .toString(),
+      );
+    }
+
+    final List list = data["VouData"] as List? ?? [];
+
+    return list
+        .whereType<Map>()
+        .map((e) => MaPrintVoucher.fromJson(Map<String, dynamic>.from(e)))
+        .toList();
+  } catch (e) {
+    print("MA PRINT DATA ERROR => $e");
+    throw Exception(e.toString().replaceFirst("Exception: ", ""));
+  }
+}
+
+// ------------------------------------------------------------
+// MOVABLE ASSET PRINT - CHALLAN PDF
+// GET https://vyaratiles.co.in/Api/MovableAssetPrint
+//     ?...&LocID=181&ID=14&VouNo=MG0001
+// Returns the PDF file itself (bytes).
+// ------------------------------------------------------------
+static Future<Uint8List> getMovableAssetPrint({
+  required String userId,
+  required String userPwd,
+  required int locId,
+  required int id,
+  required String vouNo,
+}) async {
+  try {
+    final uri = Uri.parse("${baseUrl}MovableAssetPrint").replace(
+      queryParameters: {
+        "UserID": userId,
+        "UserPwd": userPwd,
+        "VerNo": AppConfig.verNo.toString(),
+        "LocID": locId.toString(),
+        "ID": id.toString(),
+        "VouNo": vouNo,
+      },
+    );
+
+    print("MOVABLE ASSET PRINT => LocID=$locId ID=$id VouNo=$vouNo");
+
+    final response = await http.get(uri);
+    final bytes = response.bodyBytes;
+
+    print("MA PRINT STATUS => ${response.statusCode}");
+    print("MA PRINT SIZE => ${bytes.length} bytes");
+
+    // A real PDF always starts with "%PDF".
+    final isPdf = bytes.length > 4 &&
+        bytes[0] == 0x25 &&
+        bytes[1] == 0x50 &&
+        bytes[2] == 0x44 &&
+        bytes[3] == 0x46;
+
+    if (response.statusCode == 200 && isPdf) return bytes;
+
+    String message = "Could not generate the challan.";
+    try {
+      final data = jsonDecode(utf8.decode(bytes));
+      if (data is Map && data["Message"] != null) {
+        message = data["Message"].toString();
+      }
+    } catch (_) {}
+
+    throw Exception(message);
+  } catch (e) {
+    print("MA PRINT ERROR => $e");
     throw Exception(e.toString().replaceFirst("Exception: ", ""));
   }
 }

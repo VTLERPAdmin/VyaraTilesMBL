@@ -3,12 +3,13 @@
 // ===============================
 //
 // Entry screen for the Movable Asset menu, in the same style as the
-// Sales Order screen: two cards, "Movable Asset Sent" (the existing
-// issue screen) and "Movable Asset Receive".
+// Sales Order screen: three cards, "Movable Asset Send" (the issue
+// screen), "Movable Asset Receive" and "Movable Asset Challan" (print).
 
 import 'package:flutter/material.dart';
 import '../screens/movable_asset_screen.dart';
 import '../screens/movable_asset_receive_screen.dart';
+import '../screens/movable_asset_print_screen.dart';
 
 class MovableAssetHubScreen extends StatelessWidget {
   const MovableAssetHubScreen({super.key});
@@ -36,7 +37,7 @@ class MovableAssetHubScreen extends StatelessWidget {
               padding: const EdgeInsets.all(16),
               children: [
                 _moduleCard(
-                  title: "Movable Asset Sent",
+                  title: "Movable Asset Send",
                   subtitle: "Issue assets to client / site / agency",
                   icon: Icons.outbox_outlined,
                   iconBg: const Color(0xFFE8F0FE),
@@ -59,6 +60,20 @@ class MovableAssetHubScreen extends StatelessWidget {
                     context,
                     MaterialPageRoute(
                       builder: (_) => const MovableAssetReceiveScreen(),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                _moduleCard(
+                  title: "Movable Asset Challan",
+                  subtitle: "View & print delivery challans",
+                  icon: Icons.print_outlined,
+                  iconBg: const Color(0xFFFFF4E5),
+                  iconColor: const Color(0xFFF59E0B),
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const MovableAssetPrintScreen(),
                     ),
                   ),
                 ),

@@ -7,11 +7,15 @@
 // "<name> received" (closes by itself after a moment, or tap OK) ->
 // the card fades out and disappears.
 //
+// "View Image" opens the asset photo full screen (MovableAssetIMG):
+// pinch or double-tap to zoom in / out.
+//
 // Layout: 1 column on phones, 2 on tablets, 3 on wide screens. Cards
 // grow with their content (no fixed heights), so long names wrap
 // instead of overflowing.
 
 import 'dart:async';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import '../models/movable_asset_receive_model.dart';
 import '../services/api_services.dart';
@@ -182,6 +186,20 @@ class _MovableAssetReceiveScreenState extends State<MovableAssetReceiveScreen> {
     });
   }
 
+  // ================= VIEW IMAGE =================
+  void _openImage(MaReceiveRow r) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => MovableAssetImageViewScreen(
+          userId: userId,
+          userPwd: userpwd,
+          row: r,
+        ),
+      ),
+    );
+  }
+
   // ================= MESSAGE BOXES =================
   Future<void> _showMessage(String message, {String title = "Message"}) async {
     if (!mounted) return;
@@ -247,7 +265,9 @@ class _MovableAssetReceiveScreenState extends State<MovableAssetReceiveScreen> {
           r.client.toLowerCase().contains(q) ||
           r.site.toLowerCase().contains(q) ||
           r.agency.toLowerCase().contains(q) ||
-          r.location.toLowerCase().contains(q);
+          r.location.toLowerCase().contains(q) ||
+          r.transporter.toLowerCase().contains(q) ||
+          r.vehicleNo.toLowerCase().contains(q);
     }).toList();
   }
 
@@ -349,7 +369,7 @@ class _MovableAssetReceiveScreenState extends State<MovableAssetReceiveScreen> {
                 onChanged: (v) => setState(() => _query = v),
                 decoration: InputDecoration(
                   isDense: true,
-                  hintText: "Search asset, client, site, agency",
+                  hintText: "Search asset, client, site, truck no.",
                   prefixIcon: const Icon(Icons.search),
                   suffixIcon: _query.isEmpty
                       ? null
@@ -455,6 +475,12 @@ class _MovableAssetReceiveScreenState extends State<MovableAssetReceiveScreen> {
               ),
             ],
 
+            // ---- Transport (sent with) ----
+            if (r.transporter.isNotEmpty || r.vehicleNo.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              _transportStrip(r),
+            ],
+
             // ---- Issued to ----
             if (parties.isNotEmpty) ...[
               const Divider(height: 20),
@@ -482,9 +508,35 @@ class _MovableAssetReceiveScreenState extends State<MovableAssetReceiveScreen> {
 
             const SizedBox(height: 12),
 
-            // ---- Receive ----
-            SizedBox(
-              width: double.infinity,
+            // ---- View Image + Receive ----
+            Row(
+              children: [
+                Expanded(
+                  child: SizedBox(
+                    height: 42,
+                    child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: primaryBlue,
+                        side: const BorderSide(color: primaryBlue),
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
+                      onPressed: fading ? null : () => _openImage(r),
+                      icon: const Icon(Icons.image_outlined, size: 19),
+                      label: const Text(
+                        "View Image",
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: SizedBox(
               height: 42,
               child: ElevatedButton.icon(
                 style: ElevatedButton.styleFrom(
@@ -512,15 +564,78 @@ class _MovableAssetReceiveScreenState extends State<MovableAssetReceiveScreen> {
                       ),
                 label: Text(
                   busy ? "Receiving..." : (fading ? "Received" : "Receive"),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     color: Colors.white,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
+                  ),
+                ),
+              ],
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  // Light strip: truck icon, transporter name, truck no. chip.
+  // Wraps on narrow cards instead of overflowing.
+  Widget _transportStrip(MaReceiveRow r) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: const Color(0xFFEEF4FF),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          const Icon(Icons.local_shipping_outlined,
+              size: 18, color: primaryBlue),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                if (r.transporter.isNotEmpty)
+                  Text(
+                    r.transporter,
+                    style: const TextStyle(
+                      color: textColor,
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                if (r.vehicleNo.isNotEmpty)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 7, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(5),
+                      border: Border.all(color: borderColor),
+                    ),
+                    child: Text(
+                      r.vehicleNo,
+                      style: const TextStyle(
+                        color: primaryBlue,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.5,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -610,4 +725,309 @@ class _MovableAssetReceiveScreenState extends State<MovableAssetReceiveScreen> {
 
   String _fmtQty(double q) =>
       q == q.roundToDouble() ? q.toInt().toString() : q.toStringAsFixed(2);
+}
+
+// =====================================================================
+// ASSET IMAGE VIEWER
+// =====================================================================
+//
+// Full-screen photo of the asset, in the same style as the Ledger
+// report viewer. Loads from MovableAssetIMG (LocID / ID / SrNo).
+//   * pinch to zoom, drag to move
+//   * double-tap: zoom in to that spot; double-tap again: back to fit
+class MovableAssetImageViewScreen extends StatefulWidget {
+  final String userId;
+  final String userPwd;
+  final MaReceiveRow row;
+
+  const MovableAssetImageViewScreen({
+    super.key,
+    required this.userId,
+    required this.userPwd,
+    required this.row,
+  });
+
+  @override
+  State<MovableAssetImageViewScreen> createState() =>
+      _MovableAssetImageViewScreenState();
+}
+
+class _MovableAssetImageViewScreenState
+    extends State<MovableAssetImageViewScreen>
+    with SingleTickerProviderStateMixin {
+  static const primaryBlue = Color(0xFF06275B);
+  static const borderColor = Color(0xFFD9DEE7);
+  static const textColor = Color(0xFF172033);
+  static const mutedColor = Color(0xFF667085);
+  static const viewerBg = Color(0xFF0F172A);
+
+  static const double _doubleTapScale = 2.5;
+
+  late Future<Uint8List> _imageFuture;
+
+  final TransformationController _zoom = TransformationController();
+  late final AnimationController _anim;
+  Animation<Matrix4>? _zoomAnim;
+  TapDownDetails? _doubleTapAt;
+  bool _zoomed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _anim = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 250),
+    )..addListener(() {
+        if (_zoomAnim != null) _zoom.value = _zoomAnim!.value;
+      });
+    _zoom.addListener(_onZoomChanged);
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _zoom.removeListener(_onZoomChanged);
+    _zoom.dispose();
+    _anim.dispose();
+    super.dispose();
+  }
+
+  void _load() {
+    _imageFuture = ApiService.getMovableAssetImage(
+      userId: widget.userId,
+      userPwd: widget.userPwd,
+      locId: widget.row.locId,
+      id: widget.row.id,
+      srNo: widget.row.srNo,
+    );
+  }
+
+  void _onZoomChanged() {
+    final zoomed = _zoom.value.getMaxScaleOnAxis() > 1.01;
+    if (zoomed != _zoomed && mounted) setState(() => _zoomed = zoomed);
+  }
+
+  void _animateTo(Matrix4 target) {
+    _zoomAnim = Matrix4Tween(begin: _zoom.value, end: target).animate(
+      CurvedAnimation(parent: _anim, curve: Curves.easeOut),
+    );
+    _anim.forward(from: 0);
+  }
+
+  // Double-tap: zoom into the tapped point, or back to fit.
+  void _onDoubleTap() {
+    if (_zoomed) {
+      _animateTo(Matrix4.identity());
+      return;
+    }
+    final p = _doubleTapAt?.localPosition ?? Offset.zero;
+    const s = _doubleTapScale;
+    _animateTo(
+      Matrix4.identity()
+        ..translate(-p.dx * (s - 1), -p.dy * (s - 1))
+        ..scale(s),
+    );
+  }
+
+  void _resetZoom() => _animateTo(Matrix4.identity());
+
+  @override
+  Widget build(BuildContext context) {
+    final r = widget.row;
+    final title = r.name.isEmpty ? "Asset Image" : r.name;
+
+    return Scaffold(
+      backgroundColor: viewerBg,
+      appBar: AppBar(
+        backgroundColor: primaryBlue,
+        iconTheme: const IconThemeData(color: Colors.white),
+        titleSpacing: 0,
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            if (r.code.isNotEmpty) ...[
+              const SizedBox(height: 2),
+              Text(
+                r.code,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: Colors.white70, fontSize: 12),
+              ),
+            ],
+          ],
+        ),
+        actions: [
+          if (_zoomed)
+            IconButton(
+              tooltip: "Fit to screen",
+              icon: const Icon(Icons.zoom_out_map, color: Colors.white),
+              onPressed: _resetZoom,
+            ),
+        ],
+      ),
+      body: SafeArea(
+        child: FutureBuilder<Uint8List>(
+          future: _imageFuture,
+          builder: (context, snap) {
+            if (snap.connectionState != ConnectionState.done) {
+              return const Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    CircularProgressIndicator(color: Colors.white),
+                    SizedBox(height: 12),
+                    Text(
+                      "Loading image...",
+                      style: TextStyle(color: Colors.white70),
+                    ),
+                  ],
+                ),
+              );
+            }
+
+            if (snap.hasError || snap.data == null) {
+              return _errorState(
+                snap.error?.toString().replaceFirst("Exception: ", "") ??
+                    "Could not load the image.",
+              );
+            }
+
+            return Column(
+              children: [
+                Expanded(
+                  child: GestureDetector(
+                    onDoubleTapDown: (d) => _doubleTapAt = d,
+                    onDoubleTap: _onDoubleTap,
+                    child: InteractiveViewer(
+                      transformationController: _zoom,
+                      minScale: 1,
+                      maxScale: 5,
+                      child: SizedBox.expand(
+                        child: Image.memory(
+                          snap.data!,
+                          fit: BoxFit.contain,
+                          gaplessPlayback: true,
+                          errorBuilder: (_, __, ___) => _errorState(
+                            "This image could not be displayed.",
+                            showRetry: false,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                _infoBar(),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  // Small white card under the photo: who it was issued to + hint.
+  Widget _infoBar() {
+    final r = widget.row;
+    final issuedTo = [r.client, r.site, r.agency, r.location]
+        .where((e) => e.isNotEmpty)
+        .join("  •  ");
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        border: Border(top: BorderSide(color: borderColor)),
+      ),
+      child: Center(
+        heightFactor: 1,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 900),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (issuedTo.isNotEmpty)
+                      Text(
+                        issuedTo,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: textColor,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    const SizedBox(height: 2),
+                    const Text(
+                      "Double-tap or pinch to zoom",
+                      style: TextStyle(color: mutedColor, fontSize: 11.5),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                "${r.qty == r.qty.roundToDouble() ? r.qty.toInt() : r.qty} ${r.uomCode}"
+                    .trim(),
+                style: const TextStyle(
+                  color: primaryBlue,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _errorState(String message, {bool showRetry = true}) {
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(
+              Icons.image_not_supported_outlined,
+              color: Colors.white54,
+              size: 52,
+            ),
+            const SizedBox(height: 12),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.white, fontSize: 14),
+            ),
+            if (showRetry) ...[
+              const SizedBox(height: 16),
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: Colors.white,
+                  side: const BorderSide(color: Colors.white54),
+                ),
+                onPressed: () => setState(_load),
+                icon: const Icon(Icons.refresh),
+                label: const Text("Retry"),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
 }
