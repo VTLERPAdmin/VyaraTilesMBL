@@ -45,12 +45,13 @@ class _MovableAssetScreenState extends State<MovableAssetScreen>
   // ---- Information tab ----
   DateTime vouDate = DateTime.now();
   MaLookupItem? selectedLocation;
+  MaLookupItem?selectedeffLocation;
   MaLookupItem? selectedClient;
   MaLookupItem? selectedSite;
   MaLookupItem? selectedAgency;
   MaLookupItem? selectedEmp;
   final TextEditingController vehicleController = TextEditingController();
-  MaLookupItem? selectedTransporter;
+  final TextEditingController transporterController = TextEditingController();
 
   // ---- Assets tab ----
   final List<MaAssetLine> addedLines = [];
@@ -80,6 +81,7 @@ class _MovableAssetScreenState extends State<MovableAssetScreen>
   void dispose() {
     _tabController.dispose();
     vehicleController.dispose();
+    transporterController.dispose();
     super.dispose();
   }
 
@@ -208,6 +210,7 @@ class _MovableAssetScreenState extends State<MovableAssetScreen>
   String? _validateInfo() {
     final hasAny =
         selectedLocation != null ||
+        selectedLocation != null ||
         selectedClient != null ||
         selectedSite != null ||
         selectedAgency != null;
@@ -281,12 +284,13 @@ class _MovableAssetScreenState extends State<MovableAssetScreen>
         userPwd: userpwd,
         vouDate: vouDate,
         location: selectedLocation,
+        efflocation : selectedeffLocation,
         client: selectedClient,
         site: selectedSite,
         agency: selectedAgency,
         emp: selectedEmp!,
         vehicleNo: vehicleController.text.trim().toUpperCase(),
-        transporter: selectedTransporter,
+        transporter: transporterController.text.trim(),
         notes: notes.trim(),
         lines: List<MaAssetLine>.from(addedLines),
       );
@@ -1294,12 +1298,13 @@ class _MovableAssetScreenState extends State<MovableAssetScreen>
               ),
               const SizedBox(height: 16),
               row("Vou. Date", DateFormat('dd/MM/yyyy').format(vouDate)),
+              row("EFF.Location/Factory", selectedeffLocation?.name),
               row("Location", selectedLocation?.name),
               row("Client", selectedClient?.name),
               row("Site", selectedSite?.name),
               row("Agency", selectedAgency?.name),
               row("Responsible Person", selectedEmp?.name),
-              row("Transporter", selectedTransporter?.name),
+              row("Transporter", transporterController.text.trim()),
               row("Vehicle / Truck No.", vehicleController.text.trim().toUpperCase()),
               const SizedBox(height: 4),
               OutlinedButton(
@@ -1502,7 +1507,29 @@ class _MovableAssetScreenState extends State<MovableAssetScreen>
               ),
             ),
             const SizedBox(height: 10),
-            const Text(
+           
+            _dropdown<MaLookupItem>(
+              label: "EFF.Location/Factory",
+              searchHint: "Search Location/Factory",
+              value: selectedeffLocation,
+              enabled: locationEnabled,
+              items: () => lookups!.locations,
+              text: (l) => l.name,
+              same: (a, b) => a.id == b.id,
+              onChanged: (v) {
+                setState(() {
+                  selectedeffLocation = v;
+
+                  if (v != null) {
+                    selectedClient = null;
+                    selectedSite = null;
+                    selectedAgency = null;
+                  }
+                });
+              },
+            ),
+            const SizedBox(height: 10),
+             const Text(
               "Select at least one of Location, Client, Site or Agency.",
               style: TextStyle(color: mutedColor, fontSize: 12),
             ),
@@ -1512,7 +1539,7 @@ class _MovableAssetScreenState extends State<MovableAssetScreen>
               searchHint: "Search Location",
               value: selectedLocation,
               enabled: locationEnabled,
-              items: () => lookups!.locations,
+              items: () => lookups!.efflocation,
               text: (l) => l.name,
               same: (a, b) => a.id == b.id,
               onChanged: (v) {
@@ -1615,15 +1642,7 @@ class _MovableAssetScreenState extends State<MovableAssetScreen>
             // stacked on phones.
             LayoutBuilder(
               builder: (context, c) {
-                final transporter = _dropdown<MaLookupItem>(
-                  label: "Transporter",
-                  searchHint: "Search Transporter",
-                  value: selectedTransporter,
-                  items: () => lookups!.transporters,
-                  text: (t) => t.name,
-                  same: (a, b) => a.id == b.id && a.name == b.name,
-                  onChanged: (v) => setState(() => selectedTransporter = v),
-                );
+                final transporter = _transporterField();
                 final truck = _vehicleField();
                 if (c.maxWidth >= 520) {
                   return Row(
@@ -1660,6 +1679,19 @@ class _MovableAssetScreenState extends State<MovableAssetScreen>
       decoration: const InputDecoration(
         labelText: "Vehicle / Truck No.",
         hintText: "e.g. GJ 05 AB 1234",
+        prefixIcon: Icon(Icons.local_shipping_outlined),
+        border: OutlineInputBorder(),
+      ),
+    );
+  }
+
+  Widget _transporterField() {
+    return TextField(
+      controller: transporterController,
+      onChanged: (_) => setState(() {}),
+      decoration: const InputDecoration(
+        labelText: "Transporter",
+        hintText: "Enter Transporter Name",
         prefixIcon: Icon(Icons.local_shipping_outlined),
         border: OutlineInputBorder(),
       ),
@@ -1918,12 +1950,13 @@ class _MovableAssetScreenState extends State<MovableAssetScreen>
               child: Column(
                 children: [
                   _kv("Vou. Date", DateFormat('dd/MM/yyyy').format(vouDate)),
+                  _kv("EFF.Location/Factory", selectedeffLocation?.name),
                   _kv("Location", selectedLocation?.name),
                   _kv("Client", selectedClient?.name),
                   _kv("Site", selectedSite?.name),
                   _kv("Agency", selectedAgency?.name),
                   _kv("Responsible", selectedEmp?.name, required: true),
-                  _kv("Transporter", selectedTransporter?.name),
+                  _kv("Transporter", transporterController.text.trim()),
                   _kv("Vehicle No.", vehicleController.text.trim().toUpperCase()),
                 ],
               ),

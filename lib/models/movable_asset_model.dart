@@ -221,6 +221,7 @@ class MaAssetLine {
 // ------------------------------------------------------------
 class MovableAssetLookups {
   final List<MaLookupItem> locations;
+  final List<MaLookupItem> efflocation;
   final List<MaLookupItem> clients;
   final List<MaLookupItem> sites;
   final List<MaLookupItem> agencies;
@@ -236,6 +237,7 @@ class MovableAssetLookups {
 
   MovableAssetLookups({
     required this.locations,
+    required this.efflocation,
     required this.clients,
     required this.sites,
     required this.agencies,
@@ -318,6 +320,7 @@ class MovableAssetLookups {
 
     return MovableAssetLookups(
       locations: lookup("LocList"),
+      efflocation: lookup("LocList"),
       clients: lookup("Client"),
       sites: sites,
       agencies: lookup("Agencys"),

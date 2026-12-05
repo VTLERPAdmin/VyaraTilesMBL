@@ -1673,12 +1673,13 @@ static Future<Uint8List> getLedgerReport({
     required String userPwd,
     required DateTime vouDate,
     required MaLookupItem? location,
+    required MaLookupItem ? efflocation,
     required MaLookupItem? client,
     required MaLookupItem? site,
     required MaLookupItem? agency,
     required MaLookupItem emp,
     String vehicleNo = "",
-    MaLookupItem? transporter,
+    String? transporter,
     required String notes,
     required List<MaAssetLine> lines,
   }) async {
@@ -1716,6 +1717,7 @@ static Future<Uint8List> getLedgerReport({
       }
 
       final locId = location?.id ?? 0;
+      final locID = efflocation?.id ??0;
 
       double basicTotal = 0;
       double grossTotal = 0;
@@ -1805,12 +1807,13 @@ static Future<Uint8List> getLedgerReport({
         "SiteID": site?.id ?? 0,
         "AgencyID": agency?.id ?? 0,
         "Agency": agency?.name ?? "",
-        "RefLocID": location?.id ?? 0,        
+        "RefLocID": location?.id ?? 0,
+        "EffLocID": efflocation?.id ??0,      
         "EmpID": emp.id,        
         "VehicleNo": vehicleNo, // printed on the challan
         // ASSUMED field names — rename if the server uses others.
-        "TransporterID": transporter?.id ?? 0,
-        "Transporter": transporter?.name ?? "",
+        "TransporterID": 0,
+        "Transporter": transporter ?? "",
         "BasicAmt": basicTotal,
         "GSTAmts": gstObj(),
         "GrossAmt": grossTotal,
@@ -1862,15 +1865,6 @@ static Future<Uint8List> getLedgerReport({
     }
   }
 
-// ===============================
-// PATCH: api_services.dart
-// ===============================
-//
-// 1) Add this import near the top with the other model imports:
-//
-//      import '../models/movable_asset_receive_model.dart';
-//
-// 2) Paste the two methods below inside the ApiService class.
 
 // ------------------------------------------------------------
 // MOVABLE ASSET RECEIVE - PENDING LIST
@@ -1982,19 +1976,6 @@ static Future<String> receiveMovableAsset({
 }
 
 
-// ===============================
-// PATCH: api_services.dart
-// ===============================
-//
-// Paste this method inside the ApiService class.
-// Needs at the top of api_services.dart (add any that are missing):
-//
-//      import 'dart:typed_data';
-//
-// GET https://vyaratiles.co.in/Api/MovableAssetIMG
-//     ?UserID=..&UserPwd=..&VerNo=..&LocID=181&ID=14&SrNo=1
-// The API returns the image file itself (bytes), not a URL.
-
 // ------------------------------------------------------------
 // MOVABLE ASSET - IMAGE
 // ------------------------------------------------------------
@@ -2062,16 +2043,6 @@ static bool _looksLikeImage(Uint8List b) {
 }
 
 
-// ===============================
-// PATCH: api_services.dart
-// ===============================
-//
-// 1) Imports at the top of api_services.dart (add any that are missing):
-//
-//      import 'dart:typed_data';
-//      import '../models/movable_asset_print_model.dart';
-//
-// 2) Paste the two methods below inside the ApiService class.
 
 // ------------------------------------------------------------
 // MOVABLE ASSET PRINT - VOUCHER LIST
