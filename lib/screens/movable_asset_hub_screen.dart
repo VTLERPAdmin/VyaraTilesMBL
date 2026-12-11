@@ -3,13 +3,15 @@
 // ===============================
 //
 // Entry screen for the Movable Asset menu, in the same style as the
-// Sales Order screen: three cards, "Movable Asset Send" (the issue
-// screen), "Movable Asset Receive" and "Movable Asset Challan" (print).
+// Sales Order screen: four cards, "Movable Asset Send" (the issue
+// screen), "Movable Asset Receive", "Movable Asset Challan" (print)
+// and "Movable Asset Report".
 
 import 'package:flutter/material.dart';
 import '../screens/movable_asset_screen.dart';
 import '../screens/movable_asset_receive_screen.dart';
 import '../screens/movable_asset_print_screen.dart';
+import '../screens/movable_asset_report_screen.dart';
 
 class MovableAssetHubScreen extends StatelessWidget {
   const MovableAssetHubScreen({super.key});
@@ -74,6 +76,20 @@ class MovableAssetHubScreen extends StatelessWidget {
                     context,
                     MaterialPageRoute(
                       builder: (_) => const MovableAssetPrintScreen(),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                _moduleCard(
+                  title: "Movable Asset Report",
+                  subtitle: "Where every asset is, sent or received",
+                  icon: Icons.assessment_outlined,
+                  iconBg: const Color(0xFFF3E8FF),
+                  iconColor: const Color(0xFF7C3AED),
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const MovableAssetReportScreen(),
                     ),
                   ),
                 ),

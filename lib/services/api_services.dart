@@ -23,6 +23,7 @@ import '../models/inv_print_model.dart';
 import '../models/movable_asset_model.dart';
 import '../models/movable_asset_receive_model.dart';
 import '../models/movable_asset_print_model.dart';
+import '../models/movable_asset_report_model.dart';
 
 class ApiService {
   static const String baseUrl = "https://vyaratiles.co.in/API/";
@@ -2145,6 +2146,65 @@ static Future<Uint8List> getMovableAssetPrint({
     throw Exception(message);
   } catch (e) {
     print("MA PRINT ERROR => $e");
+    throw Exception(e.toString().replaceFirst("Exception: ", ""));
+  }
+}
+
+
+
+// ===============================
+// PATCH: api_services.dart
+// ===============================
+//
+// 1) Import at the top with the other model imports:
+//
+//      import '../models/movable_asset_report_model.dart';
+//
+// 2) Paste this method inside the ApiService class.
+
+// ------------------------------------------------------------
+// MOVABLE ASSET REPORT
+// GET https://vyaratiles.co.in/Api/MovableAssetReport
+// ------------------------------------------------------------
+static Future<List<MaReportRow>> getMovableAssetReport({
+  required String userId,
+  required String userPwd,
+}) async {
+  try {
+    final uri = Uri.parse("${baseUrl}MovableAssetReport").replace(
+      queryParameters: {
+        "UserID": userId,
+        "UserPwd": userPwd,
+        "VerNo": AppConfig.verNo.toString(),
+      },
+    );
+
+    print("MOVABLE ASSET REPORT API => USER $userId");
+
+    final response = await http.get(uri);
+
+    print("MA REPORT STATUS => ${response.statusCode}");
+
+    if (response.statusCode != 200) {
+      throw Exception("Asset report failed: HTTP ${response.statusCode}");
+    }
+
+    final Map<String, dynamic> data = jsonDecode(response.body);
+
+    if (data["StatusCode"] != 200) {
+      throw Exception(
+        (data["Message"] ?? "Failed to load movable asset report.").toString(),
+      );
+    }
+
+    final List list = data["RAssets"] as List? ?? [];
+
+    return list
+        .whereType<Map>()
+        .map((e) => MaReportRow.fromJson(Map<String, dynamic>.from(e)))
+        .toList();
+  } catch (e) {
+    print("MA REPORT ERROR => $e");
     throw Exception(e.toString().replaceFirst("Exception: ", ""));
   }
 }
