@@ -169,7 +169,9 @@ Future<void> openClientSelector() async {
     builder: (_) {
       return StatefulBuilder(
         builder: (context, setDialog) {
-          return SizedBox(
+          return SafeArea(
+            top:false,
+            child:SizedBox(
             height: MediaQuery.of(context).size.height * 0.85,
             child: Padding(
               padding: const EdgeInsets.all(16),
@@ -326,7 +328,7 @@ Future<void> openClientSelector() async {
                             Navigator.pop(context);
                           },
                           child: const Text(
-                            "Done",
+                            "Select",
                             style:
                                 TextStyle(color: Colors.white),
                           ),
@@ -336,6 +338,7 @@ Future<void> openClientSelector() async {
                   ),
                 ],
               ),
+            ),
             ),
           );
         },
